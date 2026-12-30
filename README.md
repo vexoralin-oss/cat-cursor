@@ -6,7 +6,9 @@
 
 完整解压 `Tinsley-Cursor-Windows.zip`，双击 **Cat Cursor.exe**。首次使用默认为汀思黎、手拍和 136 px。旧版用户先从托盘退出旧程序，再打开新版，在「样式」中选择「汀思黎」。按 **Ctrl + Alt + Shift + C** 暂停或恢复，右键托盘图标可退出并恢复系统指针。[使用说明](windows/Tinsley-Windows.txt) · [角色动作图](windows/Tinsley.png)
 
-![汀思黎手拍、脚踩与双弧刃动作预览](docs/tinsley-windows.png)
+![汀思黎跟随鼠标跑动，依次演示手拍、双弧刃、脚踩、拖动、滚轮、音量、记笔记和小憩](docs/tinsley-preview.gif)
+
+[查看设置界面](docs/tinsley-windows.png) · 动图用模拟输入驱动 Windows 版，缩短了待机等待时间。实际静置约 6 秒开始记笔记，约 15 秒后小憩。
 
 This fork adds Tinsley to the Windows app. The gold star marks the click point. Choose a hand tap or a foot tap for left clicks. Right clicks trigger the double-bladed weapon. Existing profiles keep their selected style.
 

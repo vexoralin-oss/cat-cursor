@@ -11,8 +11,9 @@ static class Still
     public static readonly RectangleF Whole = new RectangleF(0, 0, 240, 220);
 
     /// Draws the character as it is right now. (ox, oy) is the canvas point at the bottom left corner of the picture.
-    public static void Live(Surface to, Animator a, Style s, float scale, float ox = 0, float oy = 0, bool bones = false)
+    public static void Live(Surface to, Animator a, Style s, float scale, float ox = 0, float oy = 0, bool bones = false, bool step = false)
     {
+        if (s.IsTinsley) { Tinsley.Paint(to, a, step, 118 * scale, Math.Cos(a.heading) > 0, true); return; }
         bool pic = s.animal == Animal.picture;
         var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time);
         if (pic) to.Clear(); else Renderer.Shared.Draw(f, to, scale, ox, oy);
@@ -27,6 +28,11 @@ static class Still
         a.play(act); a.seek(t);
         using (var to = new Surface(w, h))
         {
+            if (s.IsTinsley)
+            {
+                Tinsley.Paint(to, a, false, Math.Min(w, h) * 0.76f, Math.Cos(heading) > 0, false);
+                return new Bitmap(to.bmp);
+            }
             if (s.animal == Animal.picture)
             {
                 to.Clear();
@@ -45,6 +51,7 @@ static class Still
     /// Just the head, for the taskbar corner icon.
     public static Bitmap Head(Style s, int px)
     {
+        if (s.IsTinsley) return Tinsley.Portrait(px);
         float side = s.animal == Animal.bunny ? 106 : 78;
         if (s.animal == Animal.picture) { var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; Sticker.Use(s, img => g.DrawImage(img, 0, 0, px, px)); } return b; }
         return Image(s, Act.sit, 0, -1.75f, px / side + 0.0001f, new RectangleF(120 - side / 2, 92, side, side), 0, false, p => { p.headPitch = 0.3f; p.headRoll = 0.1f; p.eyeOpen = 1; p.earBack = 0; return p; });
@@ -54,7 +61,7 @@ static class Still
     public static Bitmap Badge(Style s, int px)
     {
         var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
-        using (var g = Graphics.FromImage(b)) using (var gold = new SolidBrush(Style.Rgb(Model.Red ? "D9566D" : "F3CB57")))
+        using (var g = Graphics.FromImage(b)) using (var gold = new SolidBrush(Style.Rgb(!Model.Red ? "F3CB57" : s.IsTinsley ? "B7BBE1" : "D9566D")))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.FillEllipse(gold, 0, 0, px, px);
             if (s.animal == Animal.picture) { Sticker.Use(s, img => g.DrawImage(img, px * 0.12f, px * 0.12f, px * 0.76f, px * 0.76f)); return b; }
@@ -73,7 +80,7 @@ static class Still
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
             float m = px * 0.02f, w = px - 2 * m, r = w * 0.45f;
             path.AddArc(m, m, r, r, 180, 90); path.AddArc(m + w - r, m, r, r, 270, 90); path.AddArc(m + w - r, m + w - r, r, r, 0, 90); path.AddArc(m, m + w - r, r, r, 90, 90); path.CloseFigure();
-            using (var q = new LinearGradientBrush(new PointF(0, 0), new PointF(0, px), Style.Rgb(Model.Red ? "DE5F76" : "F3CB57"), Style.Rgb(Model.Red ? "A92C46" : "DDA526"))) g.FillPath(q, path);
+            using (var q = new LinearGradientBrush(new PointF(0, 0), new PointF(0, px), Style.Rgb(!Model.Red ? "F3CB57" : s.IsTinsley ? "DADAF7" : "DE5F76"), Style.Rgb(!Model.Red ? "DDA526" : s.IsTinsley ? "7978BB" : "A92C46"))) g.FillPath(q, path);
             if (s.animal == Animal.picture) { Sticker.Use(s, img => g.DrawImage(img, px * 0.13f, px * 0.13f, px * 0.74f, px * 0.74f)); return b; }
             float side = s.animal == Animal.bunny ? 132 : 95;
             using (var i = Image(s, Act.sit, 0, -1.85f, px / side + 0.0001f, new RectangleF(120 - side / 2, 80, side, side), 0, false, p => { p.headRoll = 0.1f; p.headPitch = 0.3f; p.tailSide = 0; p.tailUp = 0; p.eyeOpen = 1; p.earBack = 0; return p; }))
@@ -111,7 +118,7 @@ static class Still
             for (int k = 0; k < 8; k++) Put(Image(B[0], Act.walk, 0.2f, k * M.PI / 4, 1), k, 8);
             for (int k = 0; k < 8; k++) Put(Image(B[1], Act.walk, 0.2f, k * M.PI / 4, 1), k, 9);
             for (int k = 0; k < B.Length; k++) Put(Image(B[k], k < 8 ? Act.idle : Act.sit, scale: 1), k % 8, 10 + k / 8);
-            for (int k = 0; k < 4; k++) Put(Image(B[k + 6], Act.walk, 0.2f, -0.6f, 1), 4 + k, 11);
+            for (int k = Math.Max(0, B.Length - 12); k < 4; k++) Put(Image(B[k + 6], Act.walk, 0.2f, -0.6f, 1), 4 + k, 11);
             for (int k = 0; k < 8; k++) Put(Image(B[k + 2], new[] { Act.sit, Act.sleep, Act.meow, Act.run }[k % 4], k % 4 == 2 ? 0.3f : 1.5f, scale: 1, bones: k == 7), k, 12);
             sheet.Save(path, ImageFormat.Png);
         }
@@ -127,6 +134,7 @@ static class Sticker
     /// Uses a cached sticker bitmap under the cache lock, since GDI+ forbids reading one Bitmap from multiple threads at once.
     public static void Use(Style s, Action<Bitmap> draw)
     {
+        if (s.IsTinsley) { using (var face = Tinsley.Portrait(N)) draw(face); return; }
         string key = $"{s.emoji}|{s.imageFile}|{s.outline}|{s.outlineWidth}";
         lock (cache)
         {

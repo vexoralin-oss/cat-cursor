@@ -45,7 +45,9 @@ sealed class Style
         new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
+        new Style { id = "tinsley", name = "Tinsley", animal = Animal.picture, word = "HEY!", accent = "E5B44C" },
     };
+    public bool IsTinsley => id == "tinsley";
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     public string Title { get { var b = Builtins.FirstOrDefault(x => x.id == id); return b != null && b.name == name ? Lang.L("style." + id) : name; } }
     public string Says => Words.TryGetValue(word ?? "", out var k) ? Lang.L("word." + k) : word;

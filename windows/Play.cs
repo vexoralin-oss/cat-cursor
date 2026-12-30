@@ -25,11 +25,13 @@ static class Toy
         b = new SolidColorBrush(C(hex)) { Opacity = a }; b.Freeze(); return made[k] = b;
     }
     public static bool Yarn(Model m) => m.set.look != "parts";
-    public static string Accent(Model m) => Yarn(m) ? "C23A54" : "E5B437";
-    public static string Card(Model m) => Yarn(m) ? "FBF1E6" : "FFFAEC";
-    public static string Page(Model m) => Yarn(m) ? "EDC5C3" : "F1E0B2";          // behind the cards
-    public static string Tile(Model m) => Yarn(m) ? "FFFFFF" : "F7EBC8";          // on a card
-    public static string Soft(Model m) => Yarn(m) ? "7B4349" : "6E5A2B";          // quiet text on the page
+    public static string YarnColour(Model m) => m.Current.IsTinsley ? "535593" : "C23A54";
+    public static string Thread(Model m) => m.Current.IsTinsley ? "C4C6DE" : "D9C6B1";
+    public static string Accent(Model m) => Yarn(m) ? YarnColour(m) : "E5B437";
+    public static string Card(Model m) => !Yarn(m) ? "FFFAEC" : m.Current.IsTinsley ? "FFFFFF" : "FBF1E6";
+    public static string Page(Model m) => !Yarn(m) ? "F1E0B2" : m.Current.IsTinsley ? "E6E8F4" : "EDC5C3";
+    public static string Tile(Model m) => !Yarn(m) ? "F7EBC8" : m.Current.IsTinsley ? "ECEEFA" : "FFFFFF";
+    public static string Soft(Model m) => !Yarn(m) ? "6E5A2B" : m.Current.IsTinsley ? "525778" : "7B4349";
     public static string Ink(Model m) => Yarn(m) ? "FFFFFF" : "111111";           // on top of the accent
     public static bool Moves => SystemParameters.ClientAreaAnimation;
 
@@ -151,10 +153,10 @@ sealed class PlaySlider : Slider
         if (Toy.Yarn(model))
         {
             y += 7; int n = Math.Max(1, (int)Math.Round(x / 20)); double s = (x - 4) / n, a = (4.5 + Wave(true) * 12) * (1 + (1 - f) * 0.5);
-            var rest = new Pen(Toy.B("D9C6B1"), 3) { DashStyle = new DashStyle(new[] { 0, 3.0 }, 0), DashCap = PenLineCap.Round }; g.DrawLine(rest, new Point(x, y), new Point(w - 4, y));
+            var rest = new Pen(Toy.B(Toy.Thread(model)), 3) { DashStyle = new DashStyle(new[] { 0, 3.0 }, 0), DashCap = PenLineCap.Round }; g.DrawLine(rest, new Point(x, y), new Point(w - 4, y));
             var p = Toy.Shape(new Point(4, y), false, c => { for (int i = 0; i < n; i++) c.QuadraticBezierTo(new Point(4 + s * (i + 0.5), y + (i % 2 == 0 ? a : -a)), new Point(4 + s * (i + 1), y), true, true); });
-            g.DrawGeometry(null, Toy.Line(Toy.B("C23A54"), 5.5), p); g.DrawGeometry(null, new Pen(Toy.B("FFFFFF", 0.4), 1.8) { DashStyle = new DashStyle(new[] { 1.7, 3.3 }, 0), DashCap = PenLineCap.Flat }, p);
-            g.DrawEllipse(Toy.B("8B6A4A"), null, new Point(4.5, y), 4.5, 4.5); Toy.Ball(g, x, h / 2, R - 1, "C23A54", x / R * 57);
+            g.DrawGeometry(null, Toy.Line(Toy.B(Toy.Accent(model)), 5.5), p); g.DrawGeometry(null, new Pen(Toy.B("FFFFFF", 0.4), 1.8) { DashStyle = new DashStyle(new[] { 1.7, 3.3 }, 0), DashCap = PenLineCap.Flat }, p);
+            g.DrawEllipse(Toy.B(model.Current.IsTinsley ? "C99D4B" : "8B6A4A"), null, new Point(4.5, y), 4.5, 4.5); Toy.Ball(g, x, h / 2, R - 1, Toy.Accent(model), x / R * 57);
         }
         else
         {
@@ -178,7 +180,7 @@ sealed class PlaySwitch : CheckBox
         knob = new Pic(54, 30, (g, z) =>
         {
             double at = (double)GetValue(AtProperty); bool on = IsChecked == true;
-            if (Toy.Yarn(m)) { g.DrawRoundedRectangle(Toy.B(on ? "C23A54" : "D9C6B1"), null, new Rect(3, 13, 48, 4), 2, 2); Toy.Ball(g, 13.5 + 27 * at, 15, 12.5, on ? "C23A54" : "B9A58F", 250 * at); }
+            if (Toy.Yarn(m)) { g.DrawRoundedRectangle(Toy.B(on ? Toy.Accent(m) : Toy.Thread(m)), null, new Rect(3, 13, 48, 4), 2, 2); Toy.Ball(g, 13.5 + 27 * at, 15, 12.5, on ? Toy.Accent(m) : m.Current.IsTinsley ? "989DBD" : "B9A58F", 250 * at); }
             else { g.DrawRoundedRectangle(Toy.B(on ? "E5B437" : "D2CFC8"), null, new Rect(2, 2, 50, 26), 13, 13); Toy.Face(g, 14 + 26 * at, 16.4, 0.68, m.Current); }
         }) { VerticalAlignment = VerticalAlignment.Center };
         var d = new DockPanel(); DockPanel.SetDock(knob, Dock.Right); if (plain) Words.Margin = new Thickness(0, 0, 9, 0); else Words.Margin = new Thickness(0, 0, 8, 0); d.Children.Add(knob); d.Children.Add(Words); Content = d; AutomationProperties.SetName(this, text);

@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Threading;
 
-/// The Mac app's checks, plus a few that only make sense on Windows. A scripted mouse is used, so the real pointer never moves.
+/// Logic uses synthetic input and offscreen drawing. Screen also exercises real Windows input.
 static class SelfTest
 {
     static readonly StringBuilder log = new StringBuilder(); static bool ok = true;
@@ -71,7 +71,8 @@ static class SelfTest
         var js = new System.Web.Script.Serialization.JavaScriptSerializer(); int lost = 0;
         for (int i = 0; i < 200; i++) { var r = Style.Surprise(); if (Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(r.ToJson()))).Key != r.Key) lost++; } Check("styles survive saving", lost == 0, lost);
         var mac = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"X\",\"name\":\"From a Mac\",\"animal\":\"fox\",\"pattern\":2,\"accessory\":\"bow\",\"fluff\":2.4000000953674316,\"nose\":true,\"emoji\":\"\U0001F438\"}")); Check("opens a style made on a Mac", mac.animal == Animal.fox && mac.pattern == Pattern.tuxedo && mac.accessory == Accessory.bow && mac.nose);
-        var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
+        var a1 = new Model(); CheckTinsley(a1);
+        a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");
         a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
         var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "ja", "es" }.All(ids.Contains), string.Join(" ", ids));
         foreach (var l in Lang.All.Where(l => l.file == null && l.id != "en")) { var gone = en.Keys.Where(k => Language.Base(k) == k && !l.texts.ContainsKey(k)).ToArray(); Check(l.code + " is complete", gone.Length == 0, string.Join(" ", gone)); }
@@ -87,8 +88,98 @@ static class SelfTest
         string mineFile = Path.Combine(Store.Folder, "in.txt"); File.WriteAllText(mineFile, "{\"language\":\"Nederlands\",\"code\":\"nl\",\"author\":\"../../An na\",\"texts\":{\"tab.style\":\"Stijl\"}}"); var nl = Lang.Add(mineFile); int had = Lang.All.Count; Lang.Add(mineFile);
         b1.Speak(nl.id); Check("somebody's own language works", Lang.L("tab.style") == "Stijl" && Lang.L("tab.cursor") == "Cursor" && Finds("nl-BE") == nl.id, nl.id); Check("its file stays in its folder", Path.GetFullPath(Path.GetDirectoryName(nl.file)) == Path.GetFullPath(Lang.Folder)); Check("adding it again replaces it", Lang.All.Count == had);
         b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
-        b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
+        // CATCURSOR_DIR isolates files but does not redirect the sign-in registry key.
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+        {
+            b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
+        }
         File.WriteAllText(path, log.ToString()); return ok;
+    }
+
+    static void CheckTinsley(Model model)
+    {
+        var defaults = new Settings();
+        Check("Tinsley starts with hand taps at 136 px", defaults.selected == "tinsley" && !defaults.tinsleyStep && defaults.tinsleySize == 136);
+        double animalSize = model.set.size;
+        model.Select("tinsley"); model.SetTinsleyStep(true); model.set.tinsleySize = 120; model.Save();
+        var saved = new Model();
+        Check("Tinsley keeps the chosen gesture and size separately", saved.Current.IsTinsley && saved.set.tinsleyStep &&
+              saved.set.tinsleySize == 120 && saved.set.size == animalSize && saved.custom.Count == 0);
+
+        var anim = new Animator();
+        foreach (var (act, cell) in new[] { (Act.idle, 0), (Act.leftPaw, 3), (Act.rightPaw, 5), (Act.drag, 6),
+                   (Act.roll, 7), (Act.purr, 8), (Act.fall, 9), (Act.sit, 10), (Act.play, 10), (Act.sleep, 11) })
+        {
+            anim.play(act); anim.seek(0.16f);
+            Check("Tinsley reaction " + act, Tinsley.Frame(anim, false) == cell &&
+                  Tinsley.Frame(anim, true) == (act == Act.leftPaw ? 4 : cell));
+        }
+        anim.play(Act.run);
+        var stride = new HashSet<int>();
+        for (int i = 0; i < 60; i++) { anim.step(1 / 60f); stride.Add(Tinsley.Frame(anim, false)); }
+        Check("Tinsley alternates both running poses", stride.Contains(1) && stride.Contains(2));
+        var follow = Fresh(); follow.tinsley = true;
+        var rest = Go(17, follow, (t, i) => At(500, 500));
+        Check("Tinsley reads, then rests", rest.Contains(Act.sit) && follow.anim.act == Act.sleep);
+        Check("clicking interrupts sleep", Go(.2, follow, (t, i) => new MouseSample { p = new P2(500,500), rightClicks = i == 0 ? 1 : 0 }).Contains(Act.rightPaw));
+
+        // Sample a grid rather than comparing antialiased pixels across Windows versions.
+        int[] Sample(Bitmap b) => Enumerable.Range(0, 256).Select(i =>
+            b.GetPixel((2 * (i % 16) + 1) * b.Width / 32, (2 * (i / 16) + 1) * b.Height / 32).ToArgb()).ToArray();
+        var poses = new List<int[]>();
+        for (int i = 0; i < 12; i++)
+            using (var b = Tinsley.Thumbnail(i, 48))
+            {
+                var sample = Sample(b);
+                Check("Tinsley transparent pose " + i, b.Width == 48 && b.Height == 48 && b.GetPixel(0, 0).A < 16 &&
+                      sample.Count(c => (uint)c >> 24 > 127) > 24 && !poses.Any(old => old.SequenceEqual(sample)));
+                poses.Add(sample);
+            }
+        foreach (var (cell, x, y) in new[] { (3, 100, 335), (4, 113, 328), (5, 27, 330), (6, 45, 314) })
+            using (var b = Tinsley.Thumbnail(cell, 362))
+            {
+                var p = Tinsley.Anchor(cell);
+                Check("Tinsley contact point " + cell, p == new Point(x, y) && b.GetPixel(x, y).A > 64, p);
+            }
+        using (var canvas = new Surface(240, 220))
+        {
+            anim.play(Act.leftPaw); anim.seek(0.16f);
+            Still.Live(canvas, anim, model.Current, 1, 0, 0, false, false);
+            var hand = Sample(canvas.bmp);
+            Still.Live(canvas, anim, model.Current, 1, 0, 0, false, true);
+            Check("Tinsley hand and foot previews differ", !hand.SequenceEqual(Sample(canvas.bmp)));
+            anim.play(Act.rightPaw); anim.seek(.15f);
+            var left = Tinsley.Paint(canvas, anim, false, 136, false, false);
+            var mirrored = Tinsley.Paint(canvas, anim, false, 136, true, false);
+            Check("the weapon hotspot mirrors with the sprite", left.X < 60 && mirrored.X > 180 &&
+                Math.Abs(left.X + mirrored.X - canvas.w) < .01 && left.Y == mirrored.Y &&
+                canvas.bmp.GetPixel((int)mirrored.X, (int)mirrored.Y).A > 32);
+        }
+    }
+
+    public static bool TinsleyTest(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        Environment.SetEnvironmentVariable("CATCURSOR_DIR", Path.Combine(Path.GetFullPath(dir), "profile"));
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        var model = new Model(); model.set.sounds = false; model.Select("tinsley"); model.Speak("zh-Hans");
+        var studio = new Studio(model);
+        try
+        {
+            studio.SnapshotAction(Act.rightPaw, Path.Combine(dir, "tinsley.png"));
+            int reactions = 0, modes = 0;
+            foreach (var name in studio.ClickEverything())
+            {
+                if (name.StartsWith("reaction ")) reactions++;
+                if (name.StartsWith("mode ")) modes++;
+            }
+            Check("all Tinsley actions and both modes are usable", reactions == 12 && modes == 2 && model.custom.Count == 0);
+            model.Select("tinsley"); model.Speak("en");
+            studio.SnapshotAction(Act.leftPaw, Path.Combine(dir, "stomp.png"));
+            Check("switching styles retained stomp mode", model.set.tinsleyStep);
+        }
+        finally { studio.Close(); app.Shutdown(); }
+        File.WriteAllText(Path.Combine(dir, "tinsley.txt"), log.ToString()); return ok;
     }
     sealed class Box { public MouseSample m; }
 
@@ -135,6 +226,13 @@ static class SelfTest
         Key(); Check("typing hides the dot", Soon(() => SystemPointer.Fingerprint() != dot && SystemPointer.Fingerprint() != arrow));
         o.hearing = () => Hearing.administrator; Check("the dot is back in an administrator program", Soon(() => SystemPointer.Fingerprint() == dot));
         Key(); Thread.Sleep(700); Check("and stays there", SystemPointer.Fingerprint() == dot);
+        model.Select("tinsley");
+        Check("Tinsley replaces the dot with a star", Soon(() => SystemPointer.Fingerprint() != dot && SystemPointer.Fingerprint() != arrow));
+        lock (seen) seen.Clear();
+        Send(0, 0, 0, 0x8); Send(0, 0, 0, 0x10);
+        Check("Tinsley responds to the right button", Soon(() => Saw(Act.rightPaw)));
+        model.Select("marmalade");
+        Check("switching back restores the dot", Soon(() => SystemPointer.Fingerprint() == dot));
         o.hearing = () => Hearing.elsewhere; Check("the permission screen gets the normal arrow", Soon(() => SystemPointer.Fingerprint() == arrow));
         o.hearing = () => Hearing.all; Check("and the dot returns after it", Soon(() => SystemPointer.Fingerprint() == dot));
         o.Stop(); Check("gives the arrow back", SystemPointer.Fingerprint() == arrow); Check("no errors", o.failed == null, o.failed);

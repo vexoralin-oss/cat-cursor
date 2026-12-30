@@ -1,12 +1,34 @@
 # Cat Cursor
 
+## 汀思黎 · 优等生 / Tinsley for Windows
+
+汀思黎会跟着鼠标跑动。金色四角星标出点击位置，左键可切换手拍和脚踩，右键挥动双弧刃。拖动、滚轮、摇晃、音量变化和待机都有对应动作。
+
+完整解压 `Tinsley-Cursor-Windows.zip`，双击 **Cat Cursor.exe**。首次使用默认为汀思黎、手拍和 136 px。旧版用户先从托盘退出旧程序，再打开新版，在「样式」中选择「汀思黎」。按 **Ctrl + Alt + Shift + C** 暂停或恢复，右键托盘图标可退出并恢复系统指针。[使用说明](windows/Tinsley-Windows.txt) · [角色动作图](windows/Tinsley.png)
+
+![汀思黎手拍、脚踩与双弧刃动作预览](docs/tinsley-windows.png)
+
+This fork adds Tinsley to the Windows app. The gold star marks the click point. Choose a hand tap or a foot tap for left clicks. Right clicks trigger the double-bladed weapon. Existing profiles keep their selected style.
+
+To build the portable ZIP on Windows with the .NET SDK and .NET Framework 4.8, run the following in PowerShell at the repository root.
+
+```powershell
+.\windows\package.ps1
+```
+
+Extract `windows/out/Tinsley-Cursor-Windows.zip` and open **Cat Cursor.exe**. The app is unsigned. Use **Ctrl + Alt + Shift + C** to toggle it, or quit from the tray to restore the system cursor.
+
+## Original Cat Cursor
+
+The upstream downloads below contain the original characters only. Use the Windows build above for Tinsley.
+
 Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
 
 ![Characters running and talking](docs/demo.gif)
 
 **[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
 
-**[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+**[Original Windows build without Tinsley](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11
 
 [Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
@@ -89,4 +111,4 @@ The Windows version is in `windows/` (C#, no extra packages). `dotnet build wind
 
 On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 
-Inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
+The original [Cat Cursor](https://github.com/brocketdesign/cat-cursor) was inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). The Tinsley artwork in this fork is based on supplied character references.

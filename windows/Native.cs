@@ -99,23 +99,31 @@ static class SystemPointer
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
 
-    public static void Replace(bool dot, double scale)
+    public static void Replace(bool dot, double scale, bool star = false)
     {
         lock (gate)
         {
-            foreach (var id in Ids) { var c = Make(dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
+            foreach (var id in Ids) { var c = Make(dot, scale, star); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
             changed = true;
         }
     }
     public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; } }   // reload the user's own set
 
-    static IntPtr Make(bool dot, double scale)
+    static IntPtr Make(bool dot, double scale, bool star)
     {
         int n = Math.Max(32, Native.GetSystemMetrics(13));
         using (var s = new Surface(n, n))
         {
             s.Clear();
-            if (dot) using (var g = System.Drawing.Graphics.FromImage(s.bmp))
+            if (star)
+            {
+                using (var g = System.Drawing.Graphics.FromImage(s.bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    Tinsley.Star(g, n / 2, n / 2, Math.Min(n * .42f, 8 * (float)scale));
+                }
+            }
+            else if (dot) using (var g = System.Drawing.Graphics.FromImage(s.bmp))
                 {
                     float r = 4.5f * (float)scale, m = n / 2f; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     g.FillEllipse(System.Drawing.Brushes.White, m - r, m - r, 2 * r, 2 * r); float q = r - 1.5f * (float)scale;

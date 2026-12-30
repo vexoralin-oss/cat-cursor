@@ -21,7 +21,9 @@ static class Store
 
 sealed class Settings
 {
-    public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
+    public string selected = "tinsley", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
+    public int tinsleySize = 136;
+    public bool tinsleyStep = false;
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
     public double size = 72, opacity = 1, soundVolume = 0.5;
 }
@@ -45,6 +47,7 @@ sealed class Model
         var js = new JavaScriptSerializer(); string s = Path.Combine(Store.Folder, "settings.json"), l = Path.Combine(Store.Folder, "styles.json");
         try { if (File.Exists(s)) set = js.Deserialize<Settings>(File.ReadAllText(s)) ?? set; } catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException) { }
         set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume));
+        set.tinsleySize = Math.Max(48, Math.Min(176, set.tinsleySize));
         Lang.Use(set.language); Red = set.look != "parts";
         try { if (File.Exists(l)) custom.AddRange(js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(l)).Select(Style.FromJson)); }
         catch (Exception e) when (!(e is OutOfMemoryException)) { custom.Clear(); try { File.Copy(l, Path.Combine(Store.Folder, "styles-unreadable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".json")); } catch (IOException) { } }
@@ -54,6 +57,8 @@ sealed class Model
     public IEnumerable<Style> All => Style.Builtins.Concat(custom);
     void Touch() { now = Find(); SaveSoon(); Changed?.Invoke(); }
     public void Select(string id) { set.selected = id; Touch(); }
+    public static string T(string zh, string en) => Lang.Now.code == "zh-Hans" ? zh : en;
+    public void SetTinsleyStep(bool step) { if (set.tinsleyStep != step) { set.tinsleyStep = step; Touch(); } }
 
     /// Changing a built-in style makes a copy first, so the originals always stay.
     public void Edit(Action<Style> change)

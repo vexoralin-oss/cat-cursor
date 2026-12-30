@@ -23,6 +23,7 @@ sealed class Follower
     public P2 pos = new P2(400, 400);
     public double size = 1;             // points per rig unit
     public bool allowSleep = true;
+    public bool tinsley;
     public Plaything toy = Plaything.none;      // what it plays with when nothing happens
     public double calm; double playFrom = 12, playFor = 15;   // calm: no mouse and no keyboard
     public double shrink = 1, idle, gap;
@@ -124,6 +125,7 @@ sealed class Follower
         }
         else if (m.busy) anim.play(Act.loading);
         else if (act == Act.sleep && idle < 0.1) anim.play(Act.wake);
+        else if (tinsley) anim.play(idle > 15 && allowSleep ? Act.sleep : idle > 5.6 ? Act.sit : Act.idle);
         else if (idle > (toy == Plaything.none ? 40 : 80) && allowSleep) anim.play(Act.sleep);
         else if (toy != Plaything.none && calm > playFrom)
         {
